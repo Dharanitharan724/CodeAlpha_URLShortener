@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SnapURL — URL Shortener</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: #16161f;
+      --border: #2a2a3a;
+      --accent: #7c6af7;
+      --accent2: #f76a8c;
+      --accent3: #6af7d0;
+      --text: #e8e8f0;
+      --muted: #6b6b88;
+      --success: #6af7a0;
+      --error: #f76a6a;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Blobs */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.12;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .blob-1 { width: 500px; height: 500px; background: var(--accent); top: -100px; left: -100px; }
+    .blob-2 { width: 400px; height: 400px; background: var(--accent2); bottom: -100px; right: -100px; }
+    .blob-3 { width: 300px; height: 300px; background: var(--accent3); top: 50%; left: 60%; }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 60px 24px 80px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 56px;
+      animation: fadeDown 0.7s ease both;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-size: 2.6rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 12px;
+    }
+
+    .logo-icon {
+      font-size: 2.2rem;
+      -webkit-text-fill-color: initial;
+    }
+
+    header p {
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.85rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px;
+      margin-bottom: 24px;
+      animation: fadeUp 0.7s ease both;
+      backdrop-filter: blur(10px);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title span { color: var(--accent); }
+
+    /* Input group */
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    input[type="text"], input[type="url"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124,106,247,0.15);
+    }
+
+    input::placeholder { color: var(--muted); }
+
+    .input-label {
+      font-size: 0.75rem;
+      font-family: 'DM Mono', monospace;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .field { display: flex; flex-direction: column; flex: 1; }
+
+    /* Buttons */
+    .btn {
+      padding: 14px 28px;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #9b8bf5);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(124,106,247,0.4);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-danger {
+      background: transparent;
+      border: 1px solid var(--error);
+      color: var(--error);
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+    }
+
+    .btn-danger:hover { background: rgba(247,106,106,0.1); }
+
+    /* Toast / Alert */
+    #toast {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      padding: 14px 20px;
+      border-radius: 12px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 500;
+      z-index: 999;
+      transform: translateX(120%);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-width: 320px;
+    }
+
+    #toast.show { transform: translateX(0); }
+    #toast.success { background: rgba(106,247,160,0.15); border: 1px solid var(--success); color: var(--success); }
+    #toast.error { background: rgba(247,106,106,0.15); border: 1px solid var(--error); color: var(--error); }
+
+    /* Result box */
+    #result-box {
+      display: none;
+      background: var(--surface);
+      border: 1.5px solid var(--accent);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-top: 20px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    #result-box .result-label {
+      font-size: 0.72rem;
+      font-family: 'DM Mono', monospace;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 8px;
+    }
+
+    .result-link-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #short-url-display {
+      font-family: 'DM Mono', monospace;
+      font-size: 1.05rem;
+      color: var(--accent);
+      font-weight: 500;
+      flex: 1;
+      word-break: break-all;
+    }
+
+    .copy-btn {
+      background: rgba(124,106,247,0.15);
+      border: 1px solid rgba(124,106,247,0.3);
+      color: var(--accent);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover { background: rgba(124,106,247,0.28); }
+
+    /* URL Table */
+    .urls-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .url-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      transition: border-color 0.2s;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .url-item:hover { border-color: var(--accent); }
+
+    .url-info { flex: 1; min-width: 0; }
+
+    .url-short {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.9rem;
+      color: var(--accent);
+      font-weight: 500;
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+
+    .url-short:hover { text-decoration: underline; }
+
+    .url-original {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 400px;
+    }
+
+    .url-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .clicks-badge {
+      background: rgba(106,247,208,0.1);
+      border: 1px solid rgba(106,247,208,0.25);
+      color: var(--accent3);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    .empty-state .emoji { font-size: 2.5rem; display: block; margin-bottom: 12px; }
+
+    /* Loader */
+    .loader {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    /* Animations */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 0;
+    }
+
+    @media (max-width: 600px) {
+      .input-row { flex-direction: column; }
+      .url-item { flex-direction: column; align-items: flex-start; }
+      .url-original { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<div id="toast"></div>
+
+<div class="container">
+
+  <header>
+    <div class="logo"><span class="logo-icon">⚡</span> SnapURL</div>
+    <p>Shorten. Share. Track.</p>
+  </header>
+
+  <!-- Shorten Card -->
+  <div class="card">
+    <div class="card-title"><span>01</span> Shorten a URL</div>
+
+    <div class="input-group">
+      <div class="field">
+        <div class="input-label">Long URL *</div>
+        <input type="url" id="long-url" placeholder="https://example.com/very/long/url/here" />
+      </div>
+
+      <div class="input-row">
+        <div class="field">
+          <div class="input-label">Custom Code (optional)</div>
+          <input type="text" id="custom-code" placeholder="my-link" maxlength="20" />
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="shorten-btn" onclick="shortenURL()">
+      ⚡ Shorten URL
+    </button>
+
+    <div id="result-box">
+      <div class="result-label">Your short URL is ready →</div>
+      <div class="result-link-row">
+        <span id="short-url-display"></span>
+        <button class="copy-btn" onclick="copyURL()">Copy</button>
+        <a id="open-link" target="_blank" class="copy-btn" style="text-decoration:none;">Open ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Card -->
+  <div class="card" style="animation-delay: 0.1s">
+    <div class="card-title" style="margin-bottom: 20px;"><span>02</span> Recent URLs</div>
+    <hr class="divider" style="margin-bottom: 20px;" />
+    <div id="urls-list" class="urls-list">
+      <div class="empty-state"><span class="emoji">🔗</span>No URLs yet. Shorten one above!</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const BASE = window.location.origin;
+
+  async function shortenURL() {
+    const btn = document.getElementById('shorten-btn');
+    const originalUrl = document.getElementById('long-url').value.trim();
+    const customCode  = document.getElementById('custom-code').value.trim();
+
+    if (!originalUrl) return showToast('Please enter a URL.', 'error');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loader"></span> Shortening...';
+
+    try {
+      const res = await fetch('/api/shorten', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ originalUrl, customCode })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) return showToast(data.error, 'error');
+
+      document.getElementById('short-url-display').textContent = data.shortUrl;
+      document.getElementById('open-link').href = data.shortUrl;
+      document.getElementById('result-box').style.display = 'block';
+
+      showToast('URL shortened successfully!', 'success');
+      document.getElementById('long-url').value = '';
+      document.getElementById('custom-code').value = '';
+      loadURLs();
+
+    } catch (err) {
+      showToast('Server error. Make sure the backend is running.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '⚡ Shorten URL';
+    }
+  }
+
+  async function loadURLs() {
+    try {
+      const res  = await fetch('/api/urls');
+      const urls = await res.json();
+      const list = document.getElementById('urls-list');
+
+      if (!urls.length) {
+        list.innerHTML = '<div class="empty-state"><span class="emoji">🔗</span>No URLs yet. Shorten one above!</div>';
+        return;
+      }
+
+      list.innerHTML = urls.map(u => `
+        <div class="url-item" id="item-${u.short_code}">
+          <div class="url-info">
+            <div class="url-short" onclick="copyText('${BASE}/${u.short_code}')">
+              ${BASE}/${u.short_code}
+            </div>
+            <div class="url-original" title="${u.original_url}">${u.original_url}</div>
+          </div>
+          <div class="url-meta">
+            <span class="clicks-badge">🖱 ${u.clicks} clicks</span>
+            <button class="btn btn-danger" onclick="deleteURL('${u.short_code}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    } catch (err) {
+      console.error('Failed to load URLs', err);
+    }
+  }
+
+  async function deleteURL(code) {
+    if (!confirm(`Delete /${code}?`)) return;
+    try {
+      const res = await fetch(`/api/urls/${code}`, { method: 'DELETE' });
+      if (res.ok) {
+        document.getElementById(`item-${code}`)?.remove();
+        showToast('Deleted successfully.', 'success');
+      } else {
+        showToast('Failed to delete.', 'error');
+      }
+    } catch {
+      showToast('Server error.', 'error');
+    }
+  }
+
+  function copyURL() {
+    const url = document.getElementById('short-url-display').textContent;
+    copyText(url);
+  }
+
+  function copyText(text) {
+    navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!', 'success'));
+  }
+
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `show ${type}`;
+    setTimeout(() => { t.className = type; }, 3000);
+  }
+
+  // Allow Enter key to submit
+  document.getElementById('long-url').addEventListener('keydown', e => {
+    if (e.key === 'Enter') shortenURL();
+  });
+
+  // Load on page open
+  loadURLs();
+</script>
+</body>
+</html>
